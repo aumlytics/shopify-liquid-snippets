@@ -1,0 +1,304 @@
+```liquid
+{% comment %}
+  Product Image Gallery Thumbnail Slider
+  =====================================
+  A responsive, accessible product image gallery with thumbnail navigation
+  and mobile swipe support.
+  
+  Usage:
+  {% render 'product-image-gallery-thumbnail-slider', product: product %}
+  
+  Required:
+  - product: Shopify product object
+  
+  Optional parameters documented in README.md
+{% endcomment %}
+
+{%- comment -%} Parameter defaults with null checks {%- endcomment -%}
+{%- liquid
+  assign main_image_size = main_image_size | default: '800x800'
+  assign thumbnail_size = thumbnail_size | default: '100x100'
+  assign enable_zoom = enable_zoom | default: true
+  assign enable_swipe = enable_swipe | default: true
+  assign thumbnails_position = thumbnails_position | default: 'bottom'
+  assign thumbnails_to_show = thumbnails_to_show | default: 5
+  assign lazy_load = lazy_load | default: true
+  assign aspect_ratio = aspect_ratio | default: 'square'
+  assign gallery_id = gallery_id | default: 'main'
+  
+  comment
+    Generate unique ID to support multiple galleries on same page
+  endcomment
+  assign unique_id = gallery_id | append: '-' | append: product.id
+  
+  comment
+    Determine aspect ratio padding for consistent image containers
+  endcomment
+  case aspect_ratio
+    when 'portrait'
+      assign aspect_padding = '133.33%'
+    when 'landscape'
+      assign aspect_padding = '75%'
+    when 'natural'
+      assign aspect_padding = 'auto'
+    else
+      assign aspect_padding = '100%'
+  endcase
+  
+  comment
+    Get product images, fallback to placeholder if none exist
+  endcomment
+  assign images = product.images
+  assign images_count = images | size
+  assign has_multiple_images = false
+  if images_count > 1
+    assign has_multiple_images = true
+  endif
+-%}
+
+{%- comment -%} 
+  Scoped CSS - Using unique ID prefix to prevent style conflicts
+  All styles are scoped to this specific gallery instance
+{%- endcomment -%}
+<style>
+  /* 
+   * CSS Custom Properties for easy theme customization
+   * These can be overridden in theme CSS
+   */
+  .pgs-gallery-{{ unique_id }} {
+    --pgs-thumbnail-border-color: #e0e0e0;
+    --pgs-thumbnail-active-color: #000000;
+    --pgs-transition-duration: 0.3s;
+    --pgs-zoom-scale: 1.5;
+    --pgs-nav-button-bg: rgba(255, 255, 255, 0.9);
+    --pgs-nav-button-color: #333333;
+    --pgs-thumbnail-size: 80px;
+    --pgs-gap: 10px;
+  }
+
+  /* Main gallery container - flexbox for layout flexibility */
+  .pgs-gallery-{{ unique_id }} {
+    display: flex;
+    flex-direction: {% if thumbnails_position == 'left' %}row{% else %}column{% endif %};
+    gap: var(--pgs-gap);
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* Reverse order on left position for proper visual hierarchy */
+  {% if thumbnails_position == 'left' %}
+  @media (min-width: 768px) {
+    .pgs-gallery-{{ unique_id }} {
+      flex-direction: row;
+    }
+    
+    .pgs-gallery-{{ unique_id }} .pgs-thumbnails-wrapper {
+      order: -1;
+      flex-direction: column;
+      width: var(--pgs-thumbnail-size);
+      max-height: 500px;
+    }
+    
+    .pgs-gallery-{{ unique_id }} .pgs-thumbnails {
+      flex-direction: column;
+    }
+    
+    .pgs-gallery-{{ unique_id }} .pgs-main-image-wrapper {
+      flex: 1;
+    }
+  }
+  {% endif %}
+
+  /* Main image container with aspect ratio support */
+  .pgs-gallery-{{ unique_id }} .pgs-main-image-wrapper {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 4px;
+  }
+
+  /* 
+   * Aspect ratio box technique
+   * Uses padding-bottom to maintain consistent height regardless of image dimensions
+   */
+  .pgs-gallery-{{ unique_id }} .pgs-main-image-container {
+    position: relative;
+    width: 100%;
+    {% if aspect_ratio != 'natural' %}
+    padding-bottom: {{ aspect_padding }};
+    {% endif %}
+    background-color: #f5f5f5;
+  }
+
+  /* Image slider track - transforms for smooth sliding */
+  .pgs-gallery-{{ unique_id }} .pgs-slides {
+    {% if aspect_ratio != 'natural' %}
+    position: absolute;
+    top: 0;
+    left: 0;
+    {% endif %}
+    display: flex;
+    width: 100%;
+    height: 100%;
+    transition: transform var(--pgs-transition-duration) ease-out;
+    /* Prevent text selection during swipe */
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Individual slide container */
+  .pgs-gallery-{{ unique_id }} .pgs-slide {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 100%;
+    position: relative;
+  }
+
+  /* Main product image styling */
+  .pgs-gallery-{{ unique_id }} .pgs-main-image {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    {% if enable_zoom %}
+    cursor: zoom-in;
+    transition: transform var(--pgs-transition-duration) ease;
+    {% endif %}
+  }
+
+  /* Zoom effect on hover - only for non-touch devices */
+  {% if enable_zoom %}
+  @media (hover: hover) and (pointer: fine) {
+    .pgs-gallery-{{ unique_id }} .pgs-slide:hover .pgs-main-image {
+      transform: scale(var(--pgs-zoom-scale));
+    }
+    
+    /* 
+     * Transform origin follows mouse position
+     * This is enhanced via JavaScript for precise positioning
+     */
+    .pgs-gallery-{{ unique_id }} .pgs-slide .pgs-main-image {
+      transform-origin: center center;
+    }
+  }
+  {% endif %}
+
+  /* Navigation arrows for desktop */
+  .pgs-gallery-{{ unique_id }} .pgs-nav-button {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 10;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    background: var(--pgs-nav-button-bg);
+    color: var(--pgs-nav-button-color);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity var(--pgs-transition-duration) ease;
+    /* 
+     * Box shadow for depth - helps buttons stand out on any image
+     */
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  }
+
+  /* Show nav buttons on hover */
+  .pgs-gallery-{{ unique_id }} .pgs-main-image-wrapper:hover .pgs-nav-button {
+    opacity: 1;
+  }
+
+  /* Always visible on touch devices since there's no hover */
+  @media (hover: none) {
+    .pgs-gallery-{{ unique_id }} .pgs-nav-button {
+      opacity: 0.8;
+    }
+  }
+
+  .pgs-gallery-{{ unique_id }} .pgs-nav-button:hover {
+    background: #ffffff;
+  }
+
+  .pgs-gallery-{{ unique_id }} .pgs-nav-button:focus {
+    outline: 2px solid var(--pgs-thumbnail-active-color);
+    outline-offset: 2px;
+    opacity: 1;
+  }
+
+  /* Hide buttons when not needed (single image or at bounds) */
+  .pgs-gallery-{{ unique_id }} .pgs-nav-button[disabled] {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  .pgs-gallery-{{ unique_id }} .pgs-nav-prev {
+    left: 10px;
+  }
+
+  .pgs-gallery-{{ unique_id }} .pgs-nav-next {
+    right: 10px;
+  }
+
+  /* SVG icons inside nav buttons */
+  .pgs-gallery-{{ unique_id }} .pgs-nav-button svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Thumbnails wrapper - handles overflow and scroll */
+  .pgs-gallery-{{ unique_id }} .pgs-thumbnails-wrapper {
+    position: relative;
+    width: 100%;
+  }
+
+  /* Thumbnail container with horizontal scroll */
+  .pgs-gallery-{{ unique_id }} .pgs-thumbnails {
+    display: flex;
+    gap: var(--pgs-gap);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-behavior: smooth;
+    padding: 4px;
+    /* 
+     * Hide scrollbar but keep functionality
+     * Different properties for cross-browser support
+     */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .pgs-gallery-{{ unique_id }} .pgs-thumbnails::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Individual thumbnail button */
+  .pgs-gallery-{{ unique_id }} .pgs-thumbnail {
+    flex: 0 0 auto;
+    width: var(--pgs-thumbnail-size);
+    height: var(--pgs-thumbnail-size);
+    padding: 0;
+    border: 2px solid var(--pgs-thumbnail-border-color);
+    border-radius: 4px;
+    background: #ffffff;
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color var(--pgs-transition-duration) ease,
+                transform var(--pgs-transition-duration) ease;
+  }
+
+  .pgs-gallery-{{ unique_id }} .pgs-thumbnail:hover {
+    border-color: var(--pgs-thumbnail-active-color);
+  }
+
+  .pgs-gallery-{{ unique_id }} .pgs-thumbnail:focus {
+    outline: none;
+    border-color: var(--pgs-thumbnail-active-color);
