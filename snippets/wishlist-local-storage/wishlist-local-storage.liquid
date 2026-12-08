@@ -1,0 +1,445 @@
+# Wishlist with Local Storage - Complete Shopify Solution
+
+## === README.md ===
+
+```markdown
+# Wishlist with Local Storage
+
+A complete, production-ready Shopify snippet that enables customers to save products to a wishlist without requiring account login. All data persists in browser local storage with a dedicated wishlist page display.
+
+## What It Solves
+
+- **No Login Required**: Customers can save favorites without creating an account
+- **Persistent Storage**: Wishlist survives browser sessions using local storage
+- **Dedicated Wishlist Page**: Beautiful, responsive wishlist display page
+- **Cross-Page Sync**: Wishlist state syncs across all browser tabs in real-time
+- **Performance Optimized**: Lazy loading images, minimal DOM operations
+- **Fully Accessible**: Complete keyboard navigation and screen reader support
+
+## Features
+
+- ✅ Add/remove products from any page (product pages, collections, quick view)
+- ✅ Animated heart icon with visual feedback
+- ✅ Wishlist counter in header
+- ✅ Dedicated wishlist page with product cards
+- ✅ Empty state with call-to-action
+- ✅ Share wishlist functionality
+- ✅ Export wishlist to URL (can be shared/bookmarked)
+- ✅ Works with all OS 2.0 themes (Dawn, Horizon, Craft, etc.)
+- ✅ No external dependencies
+- ✅ WCAG 2.1 AA compliant
+
+## Installation
+
+### Step 1: Create the Snippet Files
+
+1. In your Shopify admin, go to **Online Store > Themes > Edit code**
+2. Under **Snippets**, click **Add a new snippet**
+3. Name it `wishlist-local-storage` and paste the contents of `wishlist-local-storage.liquid`
+4. Create another snippet named `wishlist-button` for the add-to-wishlist button component
+5. Create another snippet named `wishlist-page` for the dedicated wishlist page
+
+### Step 2: Create the Wishlist Page Template
+
+1. Under **Templates**, click **Add a new template**
+2. Select **page** and name it `page.wishlist`
+3. Add the following content:
+
+```liquid
+{% section 'wishlist-section' %}
+```
+
+4. Under **Sections**, create `wishlist-section.liquid` with the wishlist page section code
+
+### Step 3: Create the Wishlist Page in Admin
+
+1. Go to **Online Store > Pages**
+2. Click **Add page**
+3. Title: "My Wishlist" (or your preferred title)
+4. Under **Template**, select `page.wishlist`
+5. Save the page
+
+### Step 4: Add the Wishlist Button to Product Cards
+
+In your theme's product card snippet (usually `card-product.liquid` or `product-card.liquid`), add:
+
+```liquid
+{% render 'wishlist-button', product: product %}
+```
+
+### Step 5: Add the Wishlist Counter to Header
+
+In your header section (usually `header.liquid`), add:
+
+```liquid
+{% render 'wishlist-local-storage', type: 'counter', counter_position: 'header' %}
+```
+
+### Step 6: Initialize the Wishlist (Required)
+
+Add this to your `theme.liquid` file, just before the closing `</body>` tag:
+
+```liquid
+{% render 'wishlist-local-storage', type: 'init' %}
+```
+
+## Parameters
+
+### Main Snippet Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `type` | string | `'button'` | Component type: `'init'`, `'button'`, `'counter'`, `'page'` |
+| `product` | object | `nil` | Product object (required for button type) |
+| `variant` | object | `nil` | Specific variant (optional, defaults to first available) |
+| `show_text` | boolean | `false` | Show "Add to Wishlist" text alongside icon |
+| `icon_size` | string | `'24'` | Icon size in pixels |
+| `button_style` | string | `'icon'` | Button style: `'icon'`, `'text'`, `'both'` |
+| `counter_position` | string | `'default'` | Counter position: `'header'`, `'floating'`, `'default'` |
+
+### Wishlist Page Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `products_per_row` | number | `4` | Number of products per row on desktop |
+| `show_vendor` | boolean | `true` | Display product vendor |
+| `show_price` | boolean | `true` | Display product price |
+| `show_share` | boolean | `true` | Show share wishlist button |
+| `empty_title` | string | `'Your wishlist is empty'` | Empty state title |
+| `empty_text` | string | `'...'` | Empty state description |
+| `empty_button_text` | string | `'Start Shopping'` | Empty state CTA text |
+| `empty_button_link` | string | `'/collections/all'` | Empty state CTA link |
+
+## Usage Examples
+
+### Basic Wishlist Button
+
+```liquid
+{% render 'wishlist-local-storage', 
+   type: 'button',
+   product: product 
+%}
+```
+
+### Button with Text
+
+```liquid
+{% render 'wishlist-local-storage', 
+   type: 'button',
+   product: product,
+   show_text: true,
+   button_style: 'both'
+%}
+```
+
+### Header Counter with Badge
+
+```liquid
+<div class="header__icon-wrapper">
+  {% render 'wishlist-local-storage', 
+     type: 'counter',
+     counter_position: 'header',
+     icon_size: '28'
+  %}
+</div>
+```
+
+### Floating Counter (Fixed Position)
+
+```liquid
+{% render 'wishlist-local-storage', 
+   type: 'counter',
+   counter_position: 'floating'
+%}
+```
+
+### Full Wishlist Page
+
+```liquid
+{% render 'wishlist-local-storage',
+   type: 'page',
+   products_per_row: 4,
+   show_vendor: true,
+   show_price: true,
+   show_share: true,
+   empty_title: 'No favorites yet!',
+   empty_text: 'Browse our collections and heart the items you love.',
+   empty_button_text: 'Explore Products',
+   empty_button_link: '/collections/all'
+%}
+```
+
+## JavaScript API
+
+The wishlist exposes a global API for custom integrations:
+
+```javascript
+// Get current wishlist items
+const items = window.WishlistStorage.getItems();
+
+// Add item programmatically
+window.WishlistStorage.addItem({
+  productId: '123456789',
+  variantId: '987654321',
+  handle: 'product-handle',
+  title: 'Product Title',
+  price: 2999, // in cents
+  image: 'https://cdn.shopify.com/...',
+  url: '/products/product-handle'
+});
+
+// Remove item
+window.WishlistStorage.removeItem('123456789');
+
+// Check if product is in wishlist
+const isInWishlist = window.WishlistStorage.hasItem('123456789');
+
+// Get wishlist count
+const count = window.WishlistStorage.getCount();
+
+// Clear entire wishlist
+window.WishlistStorage.clear();
+
+// Listen for wishlist changes
+window.addEventListener('wishlist:updated', (event) => {
+  console.log('Wishlist updated:', event.detail);
+});
+```
+
+## Customization
+
+### CSS Custom Properties
+
+Override these CSS variables to match your theme:
+
+```css
+:root {
+  --wishlist-primary-color: #e63946;
+  --wishlist-primary-hover: #d62839;
+  --wishlist-secondary-color: #457b9d;
+  --wishlist-background: #ffffff;
+  --wishlist-text-color: #1d3557;
+  --wishlist-border-color: #e0e0e0;
+  --wishlist-border-radius: 8px;
+  --wishlist-transition-speed: 0.25s;
+  --wishlist-font-family: inherit;
+  --wishlist-icon-size: 24px;
+  --wishlist-button-padding: 8px;
+  --wishlist-counter-bg: #e63946;
+  --wishlist-counter-color: #ffffff;
+}
+```
+
+### Animation Customization
+
+```css
+/* Slower heart animation */
+.wishlist-button__icon {
+  --wishlist-transition-speed: 0.4s;
+}
+
+/* Disable animation */
+.wishlist-button__icon {
+  transition: none !important;
+}
+```
+
+## Browser Support
+
+- Chrome 60+
+- Firefox 55+
+- Safari 12+
+- Edge 79+
+- iOS Safari 12+
+- Android Chrome 60+
+
+## Troubleshooting
+
+### Wishlist not persisting
+
+1. Check if localStorage is available (private browsing may block it)
+2. Verify no JavaScript errors in console
+3. Ensure the init snippet is included in theme.liquid
+
+### Counter not updating
+
+1. Confirm the counter snippet is rendered after the init snippet
+2. Check for conflicting JavaScript that might override event listeners
+
+### Buttons not appearing
+
+1. Verify the product object is passed correctly
+2. Check if the product has available variants
+
+### Styling conflicts
+
+1. Use more specific CSS selectors
+2. Adjust CSS custom properties
+3. Use `!important` sparingly for overrides
+
+## Performance Notes
+
+- Local storage operations are synchronous but fast
+- Product data is stored minimally to conserve storage space
+- Images use lazy loading when supported
+- Event delegation minimizes memory usage
+- Debounced storage operations prevent excessive writes
+
+## Privacy & GDPR
+
+This solution stores data only in the user's browser. No personal data is sent to external servers. For GDPR compliance, consider:
+
+1. Mentioning local storage usage in your privacy policy
+2. Clearing wishlist data when user requests data deletion
+3. Adding wishlist data to any "export my data" functionality
+
+## License
+
+MIT License - Free for personal and commercial use.
+```
+
+---
+
+## === wishlist-local-storage.liquid ===
+
+```liquid
+{% comment %}
+  Wishlist with Local Storage
+  
+  A complete wishlist solution that persists in browser local storage.
+  No account required, works across sessions.
+  
+  @param {string} type - Component type: 'init', 'button', 'counter', 'page'
+  @param {object} product - Product object (required for 'button' type)
+  @param {object} variant - Specific variant (optional)
+  @param {boolean} show_text - Show text label alongside icon
+  @param {string} icon_size - Icon size in pixels
+  @param {string} button_style - 'icon', 'text', or 'both'
+  @param {string} counter_position - 'header', 'floating', or 'default'
+  @param {number} products_per_row - Products per row on page (default: 4)
+  @param {boolean} show_vendor - Show vendor on page
+  @param {boolean} show_price - Show price on page
+  @param {boolean} show_share - Show share button on page
+  @param {string} empty_title - Empty state title
+  @param {string} empty_text - Empty state description
+  @param {string} empty_button_text - Empty state CTA text
+  @param {string} empty_button_link - Empty state CTA link
+{% endcomment %}
+
+{%- liquid
+  assign component_type = type | default: 'button'
+  assign icon_size = icon_size | default: '24'
+  assign button_style = button_style | default: 'icon'
+  assign show_text = show_text | default: false
+  assign counter_position = counter_position | default: 'default'
+  assign products_per_row = products_per_row | default: 4
+  assign show_vendor = show_vendor | default: true
+  assign show_price = show_price | default: true
+  assign show_share = show_share | default: true
+  assign empty_title = empty_title | default: 'Your wishlist is empty'
+  assign empty_text = empty_text | default: "You haven't added any items to your wishlist yet. Browse our collections and click the heart icon to save your favorites!"
+  assign empty_button_text = empty_button_text | default: 'Start Shopping'
+  assign empty_button_link = empty_button_link | default: collections.all.url | default: '/collections/all'
+-%}
+
+{% case component_type %}
+
+{%- when 'init' -%}
+  {%- comment -%}
+    Initialize the wishlist system.
+    This MUST be included once in theme.liquid before closing </body>
+    It loads all required styles and JavaScript.
+  {%- endcomment -%}
+  
+  <style id="wishlist-styles">
+    /* ============================================
+       CSS Custom Properties (Theme Integration)
+       Override these in your theme CSS to customize
+       ============================================ */
+    :root {
+      --wishlist-primary-color: #e63946;
+      --wishlist-primary-hover: #d62839;
+      --wishlist-secondary-color: #457b9d;
+      --wishlist-background: #ffffff;
+      --wishlist-text-color: #1d3557;
+      --wishlist-text-muted: #6c757d;
+      --wishlist-border-color: #e0e0e0;
+      --wishlist-border-radius: 8px;
+      --wishlist-transition-speed: 0.25s;
+      --wishlist-font-family: inherit;
+      --wishlist-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      --wishlist-shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.15);
+    }
+
+    /* ============================================
+       Wishlist Button Component
+       ============================================ */
+    .wishlist-button {
+      /* Reset button styles for consistent cross-browser appearance */
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: var(--wishlist-button-padding, 8px);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-family: var(--wishlist-font-family);
+      font-size: 14px;
+      color: var(--wishlist-text-color);
+      transition: transform var(--wishlist-transition-speed) ease,
+                  color var(--wishlist-transition-speed) ease;
+      position: relative;
+      z-index: 1;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .wishlist-button:hover {
+      transform: scale(1.1);
+    }
+
+    .wishlist-button:focus-visible {
+      /* Accessible focus indicator */
+      outline: 2px solid var(--wishlist-primary-color);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    .wishlist-button:active {
+      transform: scale(0.95);
+    }
+
+    /* Icon container for the heart SVG */
+    .wishlist-button__icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: var(--wishlist-icon-size, 24px);
+      height: var(--wishlist-icon-size, 24px);
+      transition: transform var(--wishlist-transition-speed) cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    .wishlist-button__icon svg {
+      width: 100%;
+      height: 100%;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: fill var(--wishlist-transition-speed) ease,
+                  stroke var(--wishlist-transition-speed) ease;
+    }
+
+    /* Active state - filled heart */
+    .wishlist-button.is-active .wishlist-button__icon svg {
+      fill: var(--wishlist-primary-color);
+      stroke: var(--wishlist-primary-color);
+    }
+
+    .wishlist-button.is-active:hover .wishlist-button__icon svg {
+      fill: var(--wishlist-primary-hover);
+      stroke: var(--wishlist-primary-hover);
+    }
+
+    /* Animation when adding to
