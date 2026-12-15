@@ -1,0 +1,174 @@
+```liquid
+{% comment %}
+  Product Image and Video Gallery
+  ================================
+  A unified gallery for product images and videos with thumbnail navigation.
+  
+  @param {Object} product - Required. The Shopify product object
+  @param {String} video_urls - Optional. Newline-separated video URLs
+  @param {String} aspect_ratio - Optional. CSS aspect ratio (default: '1/1')
+  @param {Boolean} enable_zoom - Optional. Enable image zoom (default: true)
+  @param {String} thumbnail_position - Optional. 'bottom', 'left', 'right' (default: 'bottom')
+  @param {Boolean} lazy_load - Optional. Lazy load media (default: true)
+  @param {Boolean} show_thumbnails - Optional. Show thumbnail nav (default: true)
+  @param {Number} max_thumbnails - Optional. Max thumbnails shown (default: 8)
+  @param {Boolean} autoplay_video - Optional. Autoplay videos (default: false)
+  @param {Boolean} loop_video - Optional. Loop videos (default: true)
+  @param {Boolean} muted_video - Optional. Start muted (default: true)
+  @param {String} section_id - Optional. Unique ID for multiple galleries (default: 'main')
+  
+  Usage:
+  {% render 'product-image-video-gallery',
+    product: product,
+    video_urls: product.metafields.custom.video_urls,
+    aspect_ratio: '16/9',
+    enable_zoom: true
+  %}
+{% endcomment %}
+
+{%- comment -%} Set default values using Liquid's default filter {%- endcomment -%}
+{%- liquid
+  assign aspect_ratio = aspect_ratio | default: '1/1'
+  assign enable_zoom = enable_zoom | default: true
+  assign thumbnail_position = thumbnail_position | default: 'bottom'
+  assign lazy_load = lazy_load | default: true
+  assign show_thumbnails = show_thumbnails | default: true
+  assign max_thumbnails = max_thumbnails | default: 8
+  assign autoplay_video = autoplay_video | default: false
+  assign loop_video = loop_video | default: true
+  assign muted_video = muted_video | default: true
+  assign section_id = section_id | default: 'main'
+  
+  # Generate a unique ID for this gallery instance
+  assign gallery_id = 'pivg-' | append: section_id | append: '-' | append: product.id
+-%}
+
+{%- comment -%} 
+  Build the media array combining product media and external videos.
+  We track media type to handle rendering differences.
+{%- endcomment -%}
+{%- assign media_items = '' | split: '' -%}
+{%- assign media_index = 0 -%}
+
+{%- comment -%} First, add all product media (images, videos, 3D models) {%- endcomment -%}
+{%- for media in product.media -%}
+  {%- capture media_item -%}
+    {
+      "index": {{ media_index }},
+      "type": "{{ media.media_type }}",
+      "id": "{{ media.id }}",
+      "shopify": true
+    }
+  {%- endcapture -%}
+  {%- assign media_items = media_items | push: media_item -%}
+  {%- assign media_index = media_index | plus: 1 -%}
+{%- endfor -%}
+
+{%- comment -%} 
+  Parse external video URLs and add them to the media array.
+  We support YouTube, Vimeo, and direct MP4 URLs.
+{%- endcomment -%}
+{%- if video_urls != blank -%}
+  {%- assign video_list = video_urls | strip | split: '
+' -%}
+  {%- for video_url in video_list -%}
+    {%- assign video_url = video_url | strip -%}
+    {%- if video_url != blank -%}
+      {%- comment -%} Determine video type from URL {%- endcomment -%}
+      {%- assign video_type = 'unknown' -%}
+      {%- assign video_id = '' -%}
+      
+      {%- if video_url contains 'youtube.com' or video_url contains 'youtu.be' -%}
+        {%- assign video_type = 'youtube' -%}
+        {%- comment -%} Extract YouTube video ID from various URL formats {%- endcomment -%}
+        {%- if video_url contains 'v=' -%}
+          {%- assign video_id = video_url | split: 'v=' | last | split: '&' | first -%}
+        {%- elsif video_url contains 'youtu.be/' -%}
+          {%- assign video_id = video_url | split: 'youtu.be/' | last | split: '?' | first -%}
+        {%- elsif video_url contains '/embed/' -%}
+          {%- assign video_id = video_url | split: '/embed/' | last | split: '?' | first -%}
+        {%- endif -%}
+      {%- elsif video_url contains 'vimeo.com' -%}
+        {%- assign video_type = 'vimeo' -%}
+        {%- comment -%} Extract Vimeo video ID {%- endcomment -%}
+        {%- if video_url contains '/video/' -%}
+          {%- assign video_id = video_url | split: '/video/' | last | split: '?' | first -%}
+        {%- else -%}
+          {%- assign video_id = video_url | split: 'vimeo.com/' | last | split: '?' | first | split: '/' | first -%}
+        {%- endif -%}
+      {%- elsif video_url contains '.mp4' or video_url contains 'cdn.shopify.com' -%}
+        {%- assign video_type = 'mp4' -%}
+        {%- assign video_id = video_url -%}
+      {%- endif -%}
+      
+      {%- if video_type != 'unknown' and video_id != blank -%}
+        {%- capture media_item -%}
+          {
+            "index": {{ media_index }},
+            "type": "external_video",
+            "video_type": "{{ video_type }}",
+            "video_id": "{{ video_id }}",
+            "video_url": "{{ video_url }}",
+            "shopify": false
+          }
+        {%- endcapture -%}
+        {%- assign media_items = media_items | push: media_item -%}
+        {%- assign media_index = media_index | plus: 1 -%}
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endif -%}
+
+{%- assign total_media = media_items.size -%}
+
+{%- comment -%} Only render if we have media to display {%- endcomment -%}
+{%- if total_media > 0 -%}
+
+{%- comment -%} 
+  STYLES
+  ======
+  All CSS is scoped to this component using the gallery_id prefix.
+  Using CSS custom properties for easy theme customization.
+{%- endcomment -%}
+<style>
+  /* CSS Custom Properties for theming */
+  .{{ gallery_id }} {
+    --pivg-primary-color: #000;
+    --pivg-secondary-color: #666;
+    --pivg-border-color: #e0e0e0;
+    --pivg-active-border-color: #000;
+    --pivg-background: #fff;
+    --pivg-overlay-bg: rgba(0, 0, 0, 0.9);
+    --pivg-thumbnail-size: 64px;
+    --pivg-thumbnail-size-mobile: 48px;
+    --pivg-gap: 10px;
+    --pivg-border-radius: 4px;
+    --pivg-transition-duration: 0.3s;
+    --pivg-aspect-ratio: {{ aspect_ratio }};
+  }
+  
+  /* Main container - flexbox layout changes based on thumbnail position */
+  .{{ gallery_id }}.pivg-gallery {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pivg-gap);
+    width: 100%;
+    max-width: 100%;
+  }
+  
+  /* Thumbnail position variants */
+  .{{ gallery_id }}.pivg-gallery--thumbnails-left {
+    flex-direction: row;
+  }
+  
+  .{{ gallery_id }}.pivg-gallery--thumbnails-right {
+    flex-direction: row-reverse;
+  }
+  
+  /* Main viewer area - maintains aspect ratio */
+  .{{ gallery_id }} .pivg-viewer {
+    position: relative;
+    width: 100%;
+    aspect-ratio: var(--pivg-aspect-ratio);
+    background: var(--pivg-background);
+    border-radius: var
