@@ -1,0 +1,205 @@
+```liquid
+{%- comment -%}
+  Back to Collection Breadcrumb Navigation
+  =========================================
+  
+  A smart breadcrumb that remembers which collection the customer came from
+  and provides accurate navigation back to that collection.
+  
+  Usage:
+    {% render 'back-to-collection-breadcrumb' %}
+    {% render 'back-to-collection-breadcrumb', separator: '›', show_home: false %}
+  
+  Parameters:
+    - show_home: Boolean (default: true) - Show "Home" link
+    - home_text: String (default: "Home") - Text for home link
+    - separator: String (default: "/") - Separator between items
+    - show_product_title: Boolean (default: true) - Show current product title
+    - truncate_length: Number (default: 50) - Max chars for product title
+    - collection_fallback: String (default: "all") - Fallback collection handle
+    - enable_schema: Boolean (default: true) - Output Schema.org JSON-LD
+    - page_type: String (default: auto) - Force page type detection
+    - custom_class: String (default: "") - Additional CSS classes
+  
+  Author: Expert Shopify Developer
+  Version: 1.0.0
+{%- endcomment -%}
+
+{%- comment -%} === PARAMETER DEFAULTS === {%- endcomment -%}
+{%- liquid
+  assign show_home = show_home | default: true
+  assign home_text = home_text | default: 'Home'
+  assign separator = separator | default: '/'
+  assign show_product_title = show_product_title | default: true
+  assign truncate_length = truncate_length | default: 50
+  assign collection_fallback = collection_fallback | default: 'all'
+  assign enable_schema = enable_schema | default: true
+  assign page_type = page_type | default: 'auto'
+  assign custom_class = custom_class | default: ''
+-%}
+
+{%- comment -%} 
+  === PAGE TYPE DETECTION ===
+  Determine what type of page we're on so we can render appropriate breadcrumbs
+  and tracking code. We auto-detect unless explicitly overridden.
+{%- endcomment -%}
+{%- liquid
+  if page_type == 'auto'
+    if request.page_type == 'product'
+      assign detected_page_type = 'product'
+    elsif request.page_type == 'collection'
+      assign detected_page_type = 'collection'
+    else
+      assign detected_page_type = 'other'
+    endif
+  else
+    assign detected_page_type = page_type
+  endif
+-%}
+
+{%- comment -%}
+  === COLLECTION RESOLUTION ===
+  For product pages, we need to determine which collection to show.
+  Priority order:
+  1. URL-based collection (if product accessed via /collections/x/products/y)
+  2. Product's primary collection (first in product.collections)
+  3. Fallback collection
+  
+  Note: JavaScript will override this with the stored collection if available.
+{%- endcomment -%}
+{%- liquid
+  assign breadcrumb_collection = nil
+  assign breadcrumb_collection_url = nil
+  assign breadcrumb_collection_title = nil
+  
+  if detected_page_type == 'product'
+    # Check if we're accessing product through a collection URL
+    # Shopify provides this via the collection object when available
+    if collection and collection.handle
+      assign breadcrumb_collection = collection
+    elsif product.collections.size > 0
+      # Fall back to product's first collection
+      assign breadcrumb_collection = product.collections.first
+    else
+      # Last resort: use the fallback collection
+      assign breadcrumb_collection = collections[collection_fallback]
+    endif
+    
+    if breadcrumb_collection
+      assign breadcrumb_collection_url = breadcrumb_collection.url
+      assign breadcrumb_collection_title = breadcrumb_collection.title
+    endif
+  endif
+-%}
+
+{%- comment -%}
+  === SCOPED STYLES ===
+  These styles are scoped to the breadcrumb component and use CSS custom
+  properties for easy theming. They're inline to ensure they load with
+  the component and avoid FOUC.
+{%- endcomment -%}
+<style>
+  .breadcrumb-nav {
+    /* Customizable properties - override these in your theme CSS */
+    --breadcrumb-font-size: 0.875rem;
+    --breadcrumb-link-color: #2563eb;
+    --breadcrumb-link-hover-color: #1d4ed8;
+    --breadcrumb-text-color: #6b7280;
+    --breadcrumb-separator-color: #9ca3af;
+    --breadcrumb-spacing: 0.5rem;
+    --breadcrumb-padding: 1rem 0;
+    --breadcrumb-focus-outline: 2px solid currentColor;
+    --breadcrumb-focus-offset: 2px;
+    
+    padding: var(--breadcrumb-padding);
+    font-size: var(--breadcrumb-font-size);
+    line-height: 1.5;
+  }
+  
+  .breadcrumb-nav__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--breadcrumb-spacing);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  
+  .breadcrumb-nav__item {
+    display: flex;
+    align-items: center;
+    gap: var(--breadcrumb-spacing);
+  }
+  
+  .breadcrumb-nav__link {
+    color: var(--breadcrumb-link-color);
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
+  
+  .breadcrumb-nav__link:hover,
+  .breadcrumb-nav__link:focus {
+    color: var(--breadcrumb-link-hover-color);
+    text-decoration: underline;
+  }
+  
+  .breadcrumb-nav__link:focus {
+    outline: var(--breadcrumb-focus-outline);
+    outline-offset: var(--breadcrumb-focus-offset);
+  }
+  
+  .breadcrumb-nav__link:focus:not(:focus-visible) {
+    outline: none;
+  }
+  
+  .breadcrumb-nav__link:focus-visible {
+    outline: var(--breadcrumb-focus-outline);
+    outline-offset: var(--breadcrumb-focus-offset);
+  }
+  
+  .breadcrumb-nav__separator {
+    color: var(--breadcrumb-separator-color);
+    user-select: none;
+    /* Prevent separators from being read by screen readers */
+    speak: none;
+  }
+  
+  .breadcrumb-nav__current {
+    color: var(--breadcrumb-text-color);
+    /* Truncate long product titles */
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  
+  /* Mobile adjustments */
+  @media screen and (max-width: 749px) {
+    .breadcrumb-nav {
+      --breadcrumb-font-size: 0.8125rem;
+    }
+    
+    .breadcrumb-nav__current {
+      max-width: 150px;
+    }
+  }
+</style>
+
+{%- comment -%}
+  === BREADCRUMB MARKUP ===
+  Only render the visual breadcrumb on product pages.
+  Collection pages only need the tracking script.
+{%- endcomment -%}
+{%- if detected_page_type == 'product' -%}
+  <nav 
+    class="breadcrumb-nav{% if custom_class != blank %} {{ custom_class }}{% endif %}"
+    aria-label="Breadcrumb navigation"
+    data-breadcrumb-nav
+  >
+    <ol 
+      class="breadcrumb-nav__list" 
+      role="list"
+      data-breadcrumb-list
+    >
+      {%- comment -%} Home link {%- end
